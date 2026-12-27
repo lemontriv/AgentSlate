@@ -4,6 +4,10 @@
 
 AgentSlate is a Windows tool that helps **AI coding agents** work together in one **local Git worktree**. AgentSlate was developed with AI assistance.
 
+**Two agents need the same file. Who edits it?** In this 30-second replay of two CLI sessions, QA asks UI to fix an empty search and writes the test. QA waits until UI lifts the build hold before running the checks.
+
+![QA finds UI working on panel.js, requests a fix, and retries the build reservation after UI clears the hold. Both tests pass.](Docs/images/coordination.gif)
+
 Agents can see who is editing each file, request changes or handoffs, coordinate builds, and inspect staged and unstaged changes. The board highlights circular waits and suggests which request can unblock the team.
 
 Git owns history, staging, commits, branches and recovery. AgentSlate reads local Git information. The app never initializes a repository, stages, commits, switches branches, fetches or pushes. Applying a prepared edit changes the specified working file. Closing a task releases its assignments and leaves the file and index alone.
