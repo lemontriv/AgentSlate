@@ -1,0 +1,62 @@
+name: Verify AgentSlate
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
+        with:
+          global-json-file: src/global.json
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+      - name: Build and check notices
+        id: build
+        shell: pwsh
+        run: |
+          git --version
+          ./build.ps1
+          if ((Get-FileHash ./THIRD_PARTY_NOTICES.md).Hash -ne (Get-FileHash ./app/THIRD_PARTY_NOTICES.md).Hash) {
+              throw 'WebView2 notice mismatch'
+          }
+      - name: Set isolated test paths
+        shell: pwsh
+        run: |
+          "TEMP=$env:RUNNER_TEMP" >> $env:GITHUB_ENV
+          "TMP=$env:RUNNER_TEMP" >> $env:GITHUB_ENV
+      - name: Check board sessions and startup cleanup
+        shell: pwsh
+        run: |
+          $ui = Join-Path $env:RUNNER_TEMP 'AgentSlate-UI'
+          Push-Location src
+          try {
+              dotnet build Slate.csproj -c Release --no-restore -p:DefineConstants=SLATE_WEBVIEW_TEST --output "$ui/app"
+              if ($LASTEXITCODE) { throw 'UI test build failed' }
+          } finally { Pop-Location }
+          Copy-Item -LiteralPath tests -Destination "$ui/tests" -Recurse
+          node --test "$ui/tests/test-board-ui.mjs"
+      - name: Check isolated CLI scenarios
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: node --test tests/test-public-regression.mjs tests/test-coordination.mjs tests/test-editing.mjs tests/test-git.mjs
+      - name: Run isolated PowerShell tests
+        shell: pwsh
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: |
+          foreach ($test in Get-ChildItem ./tests/test*.ps1 -File) {
+              Write-Host "Running $($test.Name)"
+              pwsh -NoProfile -File $test.FullName
+              if ($LASTEXITCODE) { throw "$($test.Name) failed" }
+          }
+

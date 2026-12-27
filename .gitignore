@@ -1,0 +1,12 @@
+# Local history and user state
+/data/
+/backups/
+/restored/
+/cache/
+/usage/
+
+# Rebuildable desktop client and machine-specific shortcuts
+/app/
+/src/bin/
+/src/obj/
+/*.lnk
